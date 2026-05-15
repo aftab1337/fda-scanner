@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/product-detail.tsx","./src/components/scanner-view.tsx","./src/lib/allergen-detector.ts","./src/lib/api.ts","./src/lib/health-score.ts","./src/lib/utils.ts","./src/store/scan-store.ts"],"version":"6.0.3"}
