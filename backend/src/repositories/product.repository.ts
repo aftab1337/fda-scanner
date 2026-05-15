@@ -21,26 +21,65 @@ export class ProductRepository {
     `).get(upc) as BrandedFood | null;
   }
 
-  /** Text search on description. */
+  /**
+   * Full-text search using the FTS5 virtual table.
+   * Falls back to LIKE scan if the FTS table is unavailable.
+   */
   search(query: string, limit = 20): BrandedFood[] {
-    const pattern = `%${query}%`;
-    return db.prepare(`
-      SELECT id, fdc_id as fdcId, description, brand_owner as brandOwner,
-             brand_name as brandName, subbrand_name as subbrandName,
-             upc, ingredients, serving_size as servingSize,
-             serving_size_unit as servingSizeUnit,
-             calories, total_fat as totalFat, saturated_fat as saturatedFat,
-             trans_fat as transFat, cholesterol, sodium,
-             total_carbs as totalCarbs, dietary_fiber as dietaryFiber,
-             total_sugars as totalSugars, added_sugars as addedSugars,
-             protein, vitamin_d as vitaminD, calcium, iron, potassium,
-             marketplace, data_type as dataType, publication_date as publicationDate,
-             updated_at as updatedAt
-      FROM products
-      WHERE description LIKE ? COLLATE NOCASE
-      ORDER BY updated_at DESC
-      LIMIT ?
-    `).all(pattern, limit) as BrandedFood[];
+    // Sanitise FTS query — escape special characters and wrap each token in *...*
+    const ftsQuery = query
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map(token => `*${token.replace(/[*"]/g, '')}*`)
+      .join(' ');
+
+    try {
+      const rows = db.prepare(`
+        SELECT p.id, p.fdc_id as fdcId, p.description, p.brand_owner as brandOwner,
+               p.brand_name as brandName, p.subbrand_name as subbrandName,
+               p.upc, p.ingredients, p.serving_size as servingSize,
+               p.serving_size_unit as servingSizeUnit,
+               p.calories, p.total_fat as totalFat, p.saturated_fat as saturatedFat,
+               p.trans_fat as transFat, p.cholesterol, p.sodium,
+               p.total_carbs as totalCarbs, p.dietary_fiber as dietaryFiber,
+               p.total_sugars as totalSugars, p.added_sugars as addedSugars,
+               p.protein, p.vitamin_d as vitaminD, p.calcium, p.iron, p.potassium,
+               p.marketplace, p.data_type as dataType,
+               p.publication_date as publicationDate,
+               p.updated_at as updatedAt,
+               bm25(products_fts) AS rank
+        FROM products_fts
+        JOIN products p ON p.id = products_fts.rowid
+        WHERE products_fts MATCH ?
+        ORDER BY rank ASC
+        LIMIT ?
+      `).all(ftsQuery, limit) as BrandedFood[];
+
+      return rows;
+    } catch (err) {
+      logger.warn({ msg: 'FTS5 search failed, falling back to LIKE', err });
+      // Fallback for environments where FTS5 is unavailable
+      const pattern = `%${query}%`;
+      return db.prepare(`
+        SELECT id, fdc_id as fdcId, description, brand_owner as brandOwner,
+               brand_name as brandName, subbrand_name as subbrandName,
+               upc, ingredients, serving_size as servingSize,
+               serving_size_unit as servingSizeUnit,
+               calories, total_fat as totalFat, saturated_fat as saturatedFat,
+               trans_fat as transFat, cholesterol, sodium,
+               total_carbs as totalCarbs, dietary_fiber as dietaryFiber,
+               total_sugars as totalSugars, added_sugars as addedSugars,
+               protein, vitamin_d as vitaminD, calcium, iron, potassium,
+               marketplace, data_type as dataType, publication_date as publicationDate,
+               updated_at as updatedAt
+        FROM products
+        WHERE description LIKE ? COLLATE NOCASE
+           OR brand_name LIKE ? COLLATE NOCASE
+        ORDER BY updated_at DESC
+        LIMIT ?
+      `).all(pattern, pattern, limit) as BrandedFood[];
+    }
   }
 
   /** Upsert a single product. */

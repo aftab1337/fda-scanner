@@ -4,7 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "dev": "npx tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
@@ -16,6 +18,13 @@
   "license": "ISC",
   "type": "module",
   "devDependencies": {
-    "tsx": "^4.22.0"
+    "@types/supertest": "^7.2.0",
+    "@vitest/ui": "^4.1.6",
+    "supertest": "^7.2.2",
+    "tsx": "^4.22.0",
+    "vitest": "^4.1.6"
+  },
+  "dependencies": {
+    "lru-cache": "^11.3.6"
   }
 }
