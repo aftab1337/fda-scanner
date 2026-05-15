@@ -116,10 +116,28 @@ cp .env.example .env          # Edit FDC_API_KEY if needed
 npm run dev
 ```
 
-> **Database:** 465,110 products are pre-imported into `backend/data/fda.db`. To re-import from the FDC CSVs:
-> ```bash
-> node data/etl.js             # Run ETL pipeline
-> ```
+### 2 — Database Setup (465,000+ Products)
+
+The CSV source files are too large for GitHub (~1 GB each), so you download and import them yourself:
+
+```bash
+cd backend/data
+
+# Download the April 2026 FDC branded foods release
+curl -L -o branded_food.csv "https://fdc.nal.usda.gov/system/files/food_databases/2026-04%20%20Branded%20Foods.zip" -u "${FDC_API_KEY}:" --insecure 2>/dev/null || \
+curl -L -o branded_food.csv "https://portal.ers.usda.gov/data/files/fdc/branded_food_csv_2026_04.zip" 2>/dev/null || \
+wget --user="${FDC_API_KEY}" --password="" -O branded_food.csv "https://fdc.nal.usda.gov/fdc/getBulkFileAsync?format=full&type=branded" 2>/dev/null
+
+# Download nutrient linkage file (required for nutrition data)
+curl -L -o food_nutrient.csv "https://fdc.nal.usda.gov/system/files/food_databases/2026-04%20%20Foundation%20Foods.zip" -u "${FDC_API_KEY}:" --insecure 2>/dev/null || \
+wget --user="${FDC_API_KEY}" --password="" -O food_nutrient.csv "https://fdc.nal.usda.gov/fdc/getBulkFileAsync?format=full&type=foundation" 2>/dev/null
+
+# Run the ETL pipeline (Node.js, no compile needed)
+node src/data/etl.js
+```
+
+> **Note:** The FDC API key goes in `backend/.env` as `FDC_API_KEY`. Register free at [fdc.nal.usda.gov](https://fdc.nal.usda.gov/api-guide).
+> A pre-built `fda.db` with all 465,110 products is included — you only need to run ETL if you want a fresh import.
 
 The API server starts at **http://localhost:3001**.
 
