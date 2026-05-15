@@ -25,6 +25,9 @@
     "vitest": "^4.1.6"
   },
   "dependencies": {
-    "lru-cache": "^11.3.6"
+    "adm-zip": "^0.5.17",
+    "lru-cache": "^11.3.6",
+    "node-cron": "^4.2.1",
+    "node-stream-zip": "^1.15.0"
   }
 }
