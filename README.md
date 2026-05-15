@@ -47,6 +47,34 @@ Persistent scan history and one-tap favorites saved to `localStorage` via Zustan
 ### 🌐 USDA FoodData Central
 Live-updated nutrition data from the **April 2026 FDC release** — 465,000+ branded food products with full ingredient lists and nutrition facts.
 
+### 🤖 Automated ETL Pipeline
+The backend can automatically keep the local SQLite database in sync with the latest USDA FDC release using a scheduled cron job. No manual downloads needed after the initial setup.
+
+| Feature | Detail |
+|---|---|
+| **Scheduler** | `node-cron` — configurable cron expression (default: `0 2 * * 6`, every Saturday 02:00 UTC) |
+| **Staleness check** | Skips ETL run if local data is < 7 days old (configurable via `ETL_MAX_AGE_DAYS`) |
+| **Stream ETL** | Processes `branded_food.csv` in 5,000-row batches with `upsertBatch()` — safe to re-run |
+| **Nutrient lookup** | Builds an in-memory `Map<fdcId, Map<nutrientId, amount>>` from `food_nutrient.csv` at startup |
+| **CLI flags** | `--once` (run once), `ETL_FORCE=true` (skip staleness), `ETL_RESET=true` (wipe DB first), `ETL_DATA_DIR`, `ETL_CRON_SCHEDULE` |
+
+**Start the scheduler:**
+```bash
+node dist/data/etl-cron.js
+```
+
+**Run once without scheduling:**
+```bash
+node dist/data/etl-cron.js --once
+```
+
+**Force a refresh regardless of age:**
+```bash
+ETL_FORCE=true node dist/data/etl-cron.js --once
+```
+
+---
+
 ---
 
 ## 🏗️ Architecture
@@ -66,7 +94,8 @@ fda-scanner/
 │   │   └── index.ts             # Server entry point
 │   ├── data/
 │   │   ├── fda.db               # SQLite database (465,110 products)
-│   │   └── etl.ts               # CSV ETL pipeline → database
+│   │   ├── etl.ts               # One-shot CSV ETL pipeline
+│   │   └── etl-cron.ts         # Automated ETL scheduler (node-cron)
 │   └── package.json
 │
 ├── frontend/                    # React 18 + TypeScript + Vite
